@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "fpsboost",
+  "version": "0.1.0",
+  "name": "FPS Boost",
+  "description": "One command switches to low-cost video settings.",
+  "environment": "client",
+  "entrypoints": { "client": ["yash.fpsboost.FpsBoost"] },
+  "depends": { "fabricloader": ">=0.18.4", "minecraft": "1.21.11", "fabric-api": "*", "java": ">=21" }
+}
