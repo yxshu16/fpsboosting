@@ -1,0 +1,7 @@
+{
+  "required": true,
+  "package": "yash.fpsboost.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["ParticleMixin", "SkyWeatherMixin", "EntityMixin"],
+  "injectors": { "defaultRequire": 0 }
+}

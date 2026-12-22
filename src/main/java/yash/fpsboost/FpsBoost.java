@@ -21,10 +21,19 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.lit
 public class FpsBoost implements ClientModInitializer {
     private final Path backup = FabricLoader.getInstance().getConfigDir().resolve("fpsboost-backup.properties");
 
+    public static boolean potato;
+    public static boolean mace;
+    private final Path maceFlag = FabricLoader.getInstance().getConfigDir().resolve("fpsboost-mace.flag");
+
     @Override
     public void onInitializeClient() {
+        potato = Files.exists(backup);
+        mace = Files.exists(maceFlag);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
-            literal("fps").then(literal("potato")
+            literal("fps").then(literal("mace")
+                .then(literal("on").executes(c -> setMace(c.getSource(), true)))
+                .then(literal("off").executes(c -> setMace(c.getSource(), false))))
+            .then(literal("potato")
                 .then(literal("on").executes(c -> run(c.getSource(), true)))
                 .then(literal("off").executes(c -> run(c.getSource(), false))))));
     }
@@ -52,10 +61,23 @@ public class FpsBoost implements ClientModInitializer {
                 restore(o);
                 Files.delete(backup);
             }
+            potato = on;
             o.save();
             source.sendFeedback(Component.literal("Potato mode " + (on ? "on" : "off")));
         } catch (IOException | RuntimeException e) {
             source.sendError(Component.literal("FPS Boost failed: " + e.getMessage()));
+        }
+        return 1;
+    }
+
+    private int setMace(FabricClientCommandSource source, boolean on) {
+        mace = on;
+        try {
+            if (on) Files.writeString(maceFlag, "on");
+            else Files.deleteIfExists(maceFlag);
+            source.sendFeedback(Component.literal("Mace mode " + (on ? "on" : "off")));
+        } catch (IOException e) {
+            source.sendError(Component.literal("Could not save: " + e.getMessage()));
         }
         return 1;
     }

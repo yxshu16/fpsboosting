@@ -5,6 +5,7 @@
   "name": "FPS Boost",
   "description": "One command switches to low-cost video settings.",
   "environment": "client",
+  "mixins": ["fpsboost.mixins.json"],
   "entrypoints": { "client": ["yash.fpsboost.FpsBoost"] },
   "depends": { "fabricloader": ">=0.18.4", "minecraft": "1.21.11", "fabric-api": "*", "java": ">=21" }
 }
