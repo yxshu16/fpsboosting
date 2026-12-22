@@ -6,6 +6,9 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.function.Consumer;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -21,18 +24,29 @@ import static net.fabricmc.fabric.api.client.command.v2.ClientCommandManager.lit
 public class FpsBoost implements ClientModInitializer {
     private final Path backup = FabricLoader.getInstance().getConfigDir().resolve("fpsboost-backup.properties");
 
-    public static boolean potato;
+    public static boolean noParticles, noSky, noDecor, freeze;
+    private final Path cuts = FabricLoader.getInstance().getConfigDir().resolve("fpsboost-cuts.properties");
     public static boolean mace;
     private final Path maceFlag = FabricLoader.getInstance().getConfigDir().resolve("fpsboost-mace.flag");
 
     @Override
     public void onInitializeClient() {
-        potato = Files.exists(backup);
+        loadCuts();
         mace = Files.exists(maceFlag);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
-            literal("fps").then(literal("mace")
+            literal("fps").executes(c -> help(c.getSource()))
+            .then(literal("help").executes(c -> help(c.getSource())))
+            .then(literal("status").executes(c -> status(c.getSource())))
+            .then(cut("noparticles", v -> noParticles = v))
+            .then(cut("nosky", v -> noSky = v))
+            .then(cut("nodecor", v -> noDecor = v))
+            .then(cut("freeze", v -> freeze = v))
+            .then(literal("mace")
                 .then(literal("on").executes(c -> setMace(c.getSource(), true)))
                 .then(literal("off").executes(c -> setMace(c.getSource(), false))))
+            .then(literal("max")
+                .then(literal("on").executes(c -> max(c.getSource())))
+                .then(literal("off").executes(c -> run(c.getSource(), false))))
             .then(literal("potato")
                 .then(literal("on").executes(c -> run(c.getSource(), true)))
                 .then(literal("off").executes(c -> run(c.getSource(), false))))));
@@ -61,12 +75,73 @@ public class FpsBoost implements ClientModInitializer {
                 restore(o);
                 Files.delete(backup);
             }
-            potato = on;
+            noParticles = noSky = noDecor = freeze = on;
+            saveCuts();
             o.save();
             source.sendFeedback(Component.literal("Potato mode " + (on ? "on" : "off")));
         } catch (IOException | RuntimeException e) {
             source.sendError(Component.literal("FPS Boost failed: " + e.getMessage()));
         }
+        return 1;
+    }
+
+    // Potato mode plus very short distances. "/fps max off" restores the saved settings.
+    private int max(FabricClientCommandSource source) {
+        run(source, true);
+        Options o = source.getClient().options;
+        o.renderDistance().set(4);
+        o.simulationDistance().set(5);
+        o.save();
+        source.sendFeedback(Component.literal("Max FPS on: far players may not be visible"));
+        return 1;
+    }
+
+    private LiteralArgumentBuilder<FabricClientCommandSource> cut(String name, Consumer<Boolean> set) {
+        return literal(name)
+            .then(literal("on").executes(c -> apply(c.getSource(), name, set, true)))
+            .then(literal("off").executes(c -> apply(c.getSource(), name, set, false)));
+    }
+
+    private int apply(FabricClientCommandSource source, String name, Consumer<Boolean> set, boolean on) {
+        set.accept(on);
+        try {
+            saveCuts();
+            source.sendFeedback(Component.literal(name + (on ? " on" : " off")));
+        } catch (IOException e) {
+            source.sendError(Component.literal("Could not save: " + e.getMessage()));
+        }
+        return 1;
+    }
+
+    private void saveCuts() throws IOException {
+        Properties p = new Properties();
+        p.setProperty("noparticles", String.valueOf(noParticles));
+        p.setProperty("nosky", String.valueOf(noSky));
+        p.setProperty("nodecor", String.valueOf(noDecor));
+        p.setProperty("freeze", String.valueOf(freeze));
+        try (Writer w = Files.newBufferedWriter(cuts)) { p.store(w, "FPS Boost cuts"); }
+    }
+
+    private void loadCuts() {
+        Properties p = new Properties();
+        try (Reader r = Files.newBufferedReader(cuts)) { p.load(r); }
+        catch (IOException e) { return; }
+        noParticles = Boolean.parseBoolean(p.getProperty("noparticles"));
+        noSky = Boolean.parseBoolean(p.getProperty("nosky"));
+        noDecor = Boolean.parseBoolean(p.getProperty("nodecor"));
+        freeze = Boolean.parseBoolean(p.getProperty("freeze"));
+    }
+
+    private int help(FabricClientCommandSource source) {
+        source.sendFeedback(Component.literal(
+            "/fps potato|max|mace|noparticles|nosky|nodecor|freeze on|off, /fps status"));
+        return 1;
+    }
+
+    private int status(FabricClientCommandSource source) {
+        source.sendFeedback(Component.literal("FPS " + source.getClient().getFps()
+            + " | particles cut " + noParticles + " | sky cut " + noSky
+            + " | decor cut " + noDecor + " | frozen " + freeze + " | mace " + mace));
         return 1;
     }
 
@@ -94,6 +169,7 @@ public class FpsBoost implements ClientModInitializer {
         p.setProperty("screen", String.valueOf(o.screenEffectScale().get()));
         p.setProperty("glint", String.valueOf(o.glintStrength().get()));
         p.setProperty("blend", String.valueOf(o.biomeBlendRadius().get()));
+        p.setProperty("sim", String.valueOf(o.simulationDistance().get()));
         try (Writer w = Files.newBufferedWriter(backup)) { p.store(w, "Settings before potato mode"); }
     }
 
@@ -101,6 +177,8 @@ public class FpsBoost implements ClientModInitializer {
         Properties p = new Properties();
         try (Reader r = Files.newBufferedReader(backup)) { p.load(r); }
         o.renderDistance().set(Integer.parseInt(p.getProperty("render")));
+        o.simulationDistance().set(Integer.parseInt(
+            p.getProperty("sim", String.valueOf(o.simulationDistance().get()))));
         o.cloudStatus().set(CloudStatus.valueOf(p.getProperty("clouds")));
         o.particles().set(ParticleStatus.valueOf(p.getProperty("particles")));
         o.entityShadows().set(Boolean.parseBoolean(p.getProperty("shadows")));

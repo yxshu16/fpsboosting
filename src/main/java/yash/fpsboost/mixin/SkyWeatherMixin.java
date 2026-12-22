@@ -11,6 +11,6 @@ import yash.fpsboost.FpsBoost;
 public class SkyWeatherMixin {
     @Inject(method = {"addSkyPass", "addWeatherPass"}, at = @At("HEAD"), cancellable = true)
     private void fpsboost$skip(CallbackInfo ci) {
-        if (FpsBoost.potato) ci.cancel();
+        if (FpsBoost.noSky) ci.cancel();
     }
 }

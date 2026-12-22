@@ -12,6 +12,6 @@ import yash.fpsboost.FpsBoost;
 public class ParticleMixin {
     @Inject(method = "createParticle", at = @At("HEAD"), cancellable = true)
     private void fpsboost$noParticles(CallbackInfoReturnable<Particle> cir) {
-        if (FpsBoost.potato) cir.setReturnValue(null);
+        if (FpsBoost.noParticles) cir.setReturnValue(null);
     }
 }

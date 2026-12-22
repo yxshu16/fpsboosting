@@ -21,7 +21,7 @@ public class EntityMixin {
     @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
     private void fpsboost$cull(Entity e, Frustum frustum, double x, double y, double z,
                                CallbackInfoReturnable<Boolean> cir) {
-        if (!FpsBoost.potato && !FpsBoost.mace) return;
+        if (!FpsBoost.noDecor && !FpsBoost.mace) return;
         if ((e instanceof ArmorStand || e instanceof ItemFrame || e instanceof Painting || e instanceof ItemEntity)
                 && e.distanceToSqr(x, y, z) > 32 * 32) {
             cir.setReturnValue(false);
